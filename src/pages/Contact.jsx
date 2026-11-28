@@ -32,8 +32,6 @@ const TIMELINES = [
   "Flexible / Exploring",
 ];
 
-const BUDGETS = BUDGET_TIERS.map((t) => t.NGN);
-
 /* Corner registration crosshair mark */
 const LetterCropMark = ({ className = "" }) => (
   <div
@@ -308,6 +306,7 @@ const Contact = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   const toggleService = (svc) => {
@@ -335,8 +334,10 @@ const Contact = () => {
     el.scrollIntoView({ behavior, block: "start" });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     if (!form.name.trim()) {
       setErrorMsg("Please provide your name.");
       return;
@@ -358,9 +359,44 @@ const Contact = () => {
       setErrorMsg("Please select an investment budget range.");
       return;
     }
+
     setErrorMsg("");
-    setSubmitted(true);
-    setTimeout(() => scrollToSection("story-builder"), 60);
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          company: form.company.trim(),
+          email: form.email.trim(),
+          services: form.services,
+          timeline: form.timeline,
+          budget: form.budget,
+          currency,
+          story: form.story.trim(),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data.error ||
+            "Failed to dispatch your brief. Please try again or email hello@deezaina.com.",
+        );
+      }
+
+      setSubmitted(true);
+      setTimeout(() => scrollToSection("story-builder"), 60);
+    } catch (err) {
+      setErrorMsg(
+        err?.message ||
+          "Unable to send your brief right now. Please try again or email hello@deezaina.com.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleApplyRec = (rec) => {
@@ -833,10 +869,13 @@ const Contact = () => {
                   <div className="pt-6 border-t-2 border-ink flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-3 px-8 py-4 bg-ink text-paper rounded-full font-body text-xs font-bold tracking-[0.14em] uppercase hover:bg-signal-red hover:text-ink transition-all duration-300 shadow-md cursor-pointer hover:scale-[1.02] group"
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-3 px-8 py-4 bg-ink text-paper rounded-full font-body text-xs font-bold tracking-[0.14em] uppercase hover:bg-signal-red hover:text-ink transition-all duration-300 shadow-md cursor-pointer hover:scale-[1.02] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 group"
                     >
                       <RiSendPlaneLine className="w-4 h-4 text-signal-red group-hover:text-ink transition-colors" />
-                      <span>DISPATCH STRATEGIC BRIEF</span>
+                      <span>
+                        {isSubmitting ? "DISPATCHING BRIEF..." : "DISPATCH STRATEGIC BRIEF"}
+                      </span>
                       <RiArrowRightLine className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
                     </button>
                     <p className="text-slate text-[11px] leading-relaxed max-w-xs m-0">
