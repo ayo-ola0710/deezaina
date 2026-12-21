@@ -264,15 +264,13 @@ const CaseStudy = () => {
               <p className="text-slate text-xs leading-relaxed m-0 mb-4">
                 We design brands that feel joined up across digital, print, and operations.
               </p>
-              <a
-                href="https://calendly.com/deezainaa/30min"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/book-a-call"
                 className="inline-flex items-center justify-between w-full px-5 py-3.5 bg-ink text-paper text-xs font-bold uppercase tracking-wider hover:bg-signal-red hover:text-white transition-colors duration-200 no-underline shadow-sm"
               >
                 <span>Book a discovery call</span>
                 <RiArrowRightUpLine className="text-base" />
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -386,15 +384,13 @@ const CaseStudy = () => {
               <span>Take the 3-question diagnosis</span>
               <RiArrowRightUpLine className="text-base" />
             </Link>
-            <a
-              href="https://calendly.com/deezainaa/30min"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/book-a-call"
               className="inline-flex items-center gap-2.5 px-8 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white transition-colors duration-200 no-underline shadow-md"
             >
               <span>Book a discovery call</span>
               <RiArrowRightUpLine className="text-base" />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

@@ -4,6 +4,7 @@ import { gsap } from "gsap";
 import Navbar from "../components/shared/Navbar";
 import Footer from "../components/shared/Footer";
 import Diagnosis from "../components/Diagnosis";
+import { trackEvent } from "../utils/clarity";
 import { useCurrency, BUDGET_TIERS, getAlignedBudget } from "../context/CurrencyContext";
 import {
   RiMailLine,
@@ -221,22 +222,6 @@ const Contact = () => {
   const handleCurrencyChange = (newCurr) => {
     if (newCurr === currency) return;
     setCurrency(newCurr);
-    setForm((prev) => {
-      const tierIndex = BUDGET_TIERS.findIndex(
-        (t) =>
-          t.NGN === prev.budget ||
-          t.USD === prev.budget ||
-          t.GBP === prev.budget ||
-          t.EUR === prev.budget
-      );
-      if (tierIndex !== -1) {
-        return {
-          ...prev,
-          budget: BUDGET_TIERS[tierIndex][newCurr] || BUDGET_TIERS[tierIndex].NGN,
-        };
-      }
-      return prev;
-    });
   };
 
   const budgetOptions = BUDGET_TIERS.map((t) => ({
@@ -304,6 +289,22 @@ const Contact = () => {
       story: initialStory,
     };
   });
+
+  // Derive budget label in the active currency without cascading effect renders
+  // (keeps selected tier synced with IP geo-detection, footer switcher, and inline toggle)
+  const syncedBudget = (() => {
+    if (!form.budget) return "";
+    const tierIndex = BUDGET_TIERS.findIndex(
+      (t) =>
+        t.NGN === form.budget ||
+        t.USD === form.budget ||
+        t.GBP === form.budget ||
+        t.EUR === form.budget
+    );
+    return tierIndex !== -1
+      ? BUDGET_TIERS[tierIndex][currency] || BUDGET_TIERS[tierIndex].NGN
+      : form.budget;
+  })();
 
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -373,7 +374,7 @@ const Contact = () => {
           email: form.email.trim(),
           services: form.services,
           timeline: form.timeline,
-          budget: form.budget,
+          budget: syncedBudget,
           currency,
           story: form.story.trim(),
         }),
@@ -388,6 +389,7 @@ const Contact = () => {
       }
 
       setSubmitted(true);
+      trackEvent("brief_submitted");
       setTimeout(() => scrollToSection("story-builder"), 60);
     } catch (err) {
       setErrorMsg(
@@ -652,7 +654,7 @@ const Contact = () => {
                         BUDGET:
                       </span>
                       <span className="font-semibold text-ink">
-                        {form.budget}
+                        {syncedBudget}
                       </span>
                     </div>
                   </div>
@@ -778,7 +780,7 @@ const Contact = () => {
                     />
                     <span> with an investment of </span>
                     <CustomPillSelect
-                      value={form.budget}
+                      value={syncedBudget}
                       placeholder="select budget"
                       onChange={(val) => setForm({ ...form, budget: val })}
                       options={budgetOptions}

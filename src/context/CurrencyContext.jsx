@@ -156,33 +156,48 @@ export const getAlignedBudget = (serviceName, curr = "NGN") => {
   return tier[curr] || tier.NGN;
 };
 
+const EUROZONE_COUNTRIES = new Set([
+  "AD", "AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR",
+  "HR", "IE", "IT", "LT", "LU", "LV", "MC", "ME", "MT", "NL",
+  "PT", "SI", "SK", "SM", "VA", "XK",
+]);
+
+export const countryToCurrency = (countryCode) => {
+  const code = typeof countryCode === "string" ? countryCode.trim().toUpperCase() : "";
+  if (!code) return null;
+  if (code === "NG") return "NGN";
+  if (code === "GB" || code === "UK") return "GBP";
+  if (EUROZONE_COUNTRIES.has(code)) return "EUR";
+  return "USD";
+};
+
+const isSupportedCurrency = (code) =>
+  Boolean(code && SUPPORTED_CURRENCIES.some((c) => c.code === code));
+
 const CurrencyContext = createContext({
   currency: "NGN",
   setCurrency: () => {},
+  resetToLocationCurrency: () => {},
   getPrice: (key) => key,
   getAlignedBudget: () => "",
   currencies: SUPPORTED_CURRENCIES,
   currentMeta: SUPPORTED_CURRENCIES[0],
+  detectedCountry: null,
+  detectedCurrency: null,
+  isManualOverride: false,
 });
 
 export const CurrencyProvider = ({ children }) => {
-  const [currency, setCurrencyState] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("deezaina_currency");
-        if (saved && SUPPORTED_CURRENCIES.some((c) => c.code === saved)) {
-          return saved;
-        }
-      } catch {
-        /* storage restricted */
-      }
-    }
-    return "NGN";
-  });
+  // Always initialize as "NGN" to keep SSR prerender and initial client hydration aligned.
+  const [currency, setCurrencyState] = useState("NGN");
+  const [detectedCountry, setDetectedCountry] = useState(null);
+  const [detectedCurrency, setDetectedCurrency] = useState(null);
+  const [isManualOverride, setIsManualOverride] = useState(false);
 
   const setCurrency = (newCurrency) => {
-    if (!SUPPORTED_CURRENCIES.some((c) => c.code === newCurrency)) return;
+    if (!isSupportedCurrency(newCurrency)) return;
     setCurrencyState(newCurrency);
+    setIsManualOverride(true);
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem("deezaina_currency", newCurrency);
@@ -192,17 +207,146 @@ export const CurrencyProvider = ({ children }) => {
     }
   };
 
+  const resetToLocationCurrency = () => {
+    setIsManualOverride(false);
+    setCurrencyState(detectedCurrency || "NGN");
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("deezaina_currency");
+      } catch {
+        /* storage restricted */
+      }
+    }
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    let cancelled = false;
+
+    const applyManualPreference = (code) => {
+      if (cancelled || !isSupportedCurrency(code)) return;
+      setCurrencyState(code);
+      setIsManualOverride(true);
+    };
+
+    const detectCurrency = async () => {
+      // Yield once so state updates stay asynchronous relative to effect mount
+      await Promise.resolve();
+      if (cancelled) return;
+
+      // 1. Respect an explicit manual preference saved in localStorage
+      let hasManual = false;
+      try {
+        const savedManual = localStorage.getItem("deezaina_currency");
+        if (isSupportedCurrency(savedManual)) {
+          hasManual = true;
+          applyManualPreference(savedManual);
+        }
+      } catch {
+        /* storage restricted */
+      }
+
+      // 2. Reuse cached session geo-detection if available
+      try {
+        const cachedGeoCurrency = sessionStorage.getItem("deezaina_geo_currency");
+        const cachedGeoCountry = sessionStorage.getItem("deezaina_geo_country");
+        if (isSupportedCurrency(cachedGeoCurrency)) {
+          if (!cancelled) {
+            setDetectedCurrency(cachedGeoCurrency);
+            if (cachedGeoCountry) setDetectedCountry(cachedGeoCountry);
+            if (!hasManual) {
+              setCurrencyState(cachedGeoCurrency);
+              setIsManualOverride(false);
+            }
+          }
+          return;
+        }
+      } catch {
+        /* storage restricted */
+      }
+
+      // 3. Detect visitor country via Vercel /api/geo first, then public geo-IP API fallback
+      const applyDetected = (geoCurrency, geoCountry) => {
+        if (cancelled || !isSupportedCurrency(geoCurrency)) return false;
+        const normalizedCountry =
+          typeof geoCountry === "string" && geoCountry.trim()
+            ? geoCountry.trim().toUpperCase()
+            : null;
+
+        setDetectedCurrency(geoCurrency);
+        if (normalizedCountry) setDetectedCountry(normalizedCountry);
+
+        if (!hasManual) {
+          setCurrencyState(geoCurrency);
+          setIsManualOverride(false);
+        }
+
+        try {
+          sessionStorage.setItem("deezaina_geo_currency", geoCurrency);
+          if (normalizedCountry) {
+            sessionStorage.setItem("deezaina_geo_country", normalizedCountry);
+          }
+        } catch {
+          /* storage restricted */
+        }
+        return true;
+      };
+
+      try {
+        const edgeRes = await fetch("/api/geo", { cache: "no-store" });
+        if (edgeRes.ok) {
+          const edgeData = await edgeRes.json();
+          if (applyDetected(edgeData?.currency, edgeData?.country)) return;
+        }
+      } catch {
+        /* fall through to public geo-IP API */
+      }
+
+      const fallbackApis = [
+        "https://api.country.is/",
+        "https://get.geojs.io/v1/ip/country.json",
+      ];
+
+      for (const endpoint of fallbackApis) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          const geoRes = await fetch(endpoint, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!geoRes.ok) continue;
+          const geoData = await geoRes.json();
+          const detected = countryToCurrency(geoData?.country);
+          if (applyDetected(detected, geoData?.country)) return;
+        } catch {
+          /* try next fallback */
+        }
+      }
+    };
+
+    detectCurrency();
+
     const handleStorage = (e) => {
-      if (e.key === "deezaina_currency" && e.newValue) {
-        if (SUPPORTED_CURRENCIES.some((c) => c.code === e.newValue)) {
+      if (e.key === "deezaina_currency") {
+        if (isSupportedCurrency(e.newValue)) {
           setCurrencyState(e.newValue);
+          setIsManualOverride(true);
+        } else if (!e.newValue) {
+          setIsManualOverride(false);
+          try {
+            const cachedGeo = sessionStorage.getItem("deezaina_geo_currency");
+            setCurrencyState(isSupportedCurrency(cachedGeo) ? cachedGeo : "NGN");
+          } catch {
+            setCurrencyState("NGN");
+          }
         }
       }
     };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
   const currentMeta =
@@ -211,10 +355,14 @@ export const CurrencyProvider = ({ children }) => {
   const value = {
     currency,
     setCurrency,
+    resetToLocationCurrency,
     getPrice: (key) => getPrice(key, currency),
     getAlignedBudget: (serviceName) => getAlignedBudget(serviceName, currency),
     currencies: SUPPORTED_CURRENCIES,
     currentMeta,
+    detectedCountry,
+    detectedCurrency,
+    isManualOverride,
   };
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;

@@ -208,15 +208,13 @@ const About = () => {
               <span>Explore capabilities</span>
               <span>↓</span>
             </a>
-            <a
-              href="https://calendly.com/deezainaa/30min"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/book-a-call"
               className="inline-flex items-center justify-between gap-4 px-7 py-4 bg-transparent border border-line text-slate hover:text-ink hover:border-ink text-xs font-bold tracking-[0.08em] uppercase transition-colors no-underline"
             >
               <span>Book a discovery call</span>
               <RiArrowRightUpLine className="text-base" />
-            </a>
+            </Link>
           </div>
         </section>
 
@@ -408,15 +406,13 @@ const About = () => {
                 <span>Take the 3-question diagnosis</span>
                 <span>↓</span>
               </Link>
-              <a
-                href="https://calendly.com/deezainaa/30min"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/book-a-call"
                 className="inline-flex items-center gap-3 px-7 py-4 bg-transparent border border-ink text-ink text-xs font-bold tracking-[0.08em] uppercase hover:bg-ink hover:text-paper transition-colors no-underline"
               >
                 <span>Book a discovery call</span>
                 <RiArrowRightUpLine className="text-base" />
-              </a>
+              </Link>
             </div>
           </div>
         </section>

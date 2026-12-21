@@ -7,7 +7,7 @@ const links = [
   { name: "WORKS", href: "/works" },
   { name: "JOURNAL", href: "/journal" },
   { name: "CONTACT", href: "/contact" },
-  { name: "BOOK A CALL", href: "https://calendly.com/deezainaa/30min" },
+  { name: "BOOK A CALL", href: "/book-a-call" },
 ];
 
 /* ── Kinetic Magnetic Nav Link with Vertical Rolling Text ── */
@@ -409,7 +409,7 @@ const Navbar = () => {
             ref={brandIconRef}
             className="font-display font-extrabold text-signal-red text-base tracking-tight leading-none inline-block transition-transform"
           >
-            <img src="/logo.png" alt="Deezaina Studios" className="w-25 h-9" />
+            <img src="/logo.png" alt="Deezaina Studios" className="w-20 md:w-25 h-8 md:h-9" />
           </span>
         </Link>
 
@@ -427,26 +427,43 @@ const Navbar = () => {
           ))}
         </ul>
 
-        {/* Mobile hamburger button */}
-        <button
-          onClick={toggleMenu}
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          className="md:hidden nav-item-enter flex flex-col justify-center items-center gap-1.25 w-9 h-9 rounded-full bg-ink/8 hover:bg-ink/14 transition-colors"
-        >
-          <span
-            ref={bar1Ref}
-            className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
-          />
-          <span
-            ref={bar2Ref}
-            className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
-          />
-          <span
-            ref={bar3Ref}
-            className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
-          />
-        </button>
+        {/* Mobile Right Controls: Book a Call CTA + Hamburger */}
+        <div className="md:hidden flex items-center gap-2 sm:gap-3 shrink-0">
+          <Link
+            to="/book-a-call"
+            onClick={() => {
+              if (menuOpen) toggleMenu();
+            }}
+            className={`nav-item-enter inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] label font-semibold tracking-wider whitespace-nowrap transition-all duration-200 shadow-sm border no-underline ${
+              isLinkActive("/book-a-call")
+                ? "bg-signal-red text-ink border-signal-red font-bold ring-2 ring-signal-red/30"
+                : "bg-ink text-paper border-ink hover:bg-signal-red hover:text-ink hover:border-signal-red"
+            }`}
+          >
+            <span>BOOK A CALL</span>
+            <span aria-hidden="true">↗</span>
+          </Link>
+
+          <button
+            onClick={toggleMenu}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            className="nav-item-enter flex flex-col justify-center items-center gap-1.25 w-9 h-9 rounded-full bg-ink/8 hover:bg-ink/14 transition-colors shrink-0"
+          >
+            <span
+              ref={bar1Ref}
+              className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
+            />
+            <span
+              ref={bar2Ref}
+              className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
+            />
+            <span
+              ref={bar3Ref}
+              className="block w-4.5 h-[1.5px] bg-ink rounded-full origin-center"
+            />
+          </button>
+        </div>
       </nav>
 
       {/* Mobile slide-down menu */}

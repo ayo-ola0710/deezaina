@@ -53,7 +53,16 @@ const SOCIAL_ICONS = [
 ];
 
 const Footer = () => {
-  const { currency, setCurrency, currencies, currentMeta } = useCurrency();
+  const {
+    currency,
+    setCurrency,
+    resetToLocationCurrency,
+    currencies,
+    currentMeta,
+    detectedCountry,
+    detectedCurrency,
+    isManualOverride,
+  } = useCurrency();
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const currencyDropdownRef = useRef(null);
   const footerRef = useRef(null);
@@ -376,8 +385,13 @@ const Footer = () => {
               aria-label="Select currency"
               className="absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto sm:right-0 w-56 bg-[#22262c] border border-white/15 rounded-[10px] shadow-2xl overflow-hidden z-50 py-1.5 backdrop-blur-md"
             >
-              <div className="px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/40 border-b border-white/10">
-                Display Currency
+              <div className="px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/40 border-b border-white/10 flex items-center justify-between gap-2">
+                <span>Display Currency</span>
+                {detectedCountry && !isManualOverride && (
+                  <span className="text-signal-red/90 tracking-wider">
+                    AUTO · {detectedCountry}
+                  </span>
+                )}
               </div>
               {currencies.map((c) => {
                 const isSelected = c.code === currency;
@@ -412,6 +426,18 @@ const Footer = () => {
                   </button>
                 );
               })}
+              {isManualOverride && detectedCurrency && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetToLocationCurrency();
+                    setCurrencyOpen(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2 mt-1 border-t border-white/10 text-[10px] font-semibold text-white/65 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  Use detected location ({detectedCountry || "Auto"} · {detectedCurrency})
+                </button>
+              )}
             </div>
           )}
         </div>

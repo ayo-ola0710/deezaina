@@ -10,10 +10,12 @@ import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import Journal from "./pages/Journal";
 import JournalPost from "./pages/JournalPost";
+import BookCall from "./pages/BookCall";
 import NotFound from "./pages/NotFound";
 import { CursorProvider } from "./context/CursorContext";
 import { CurrencyProvider } from "./context/CurrencyContext";
 import Cursor from "./components/shared/Cursor";
+import FreeCallModal from "./components/shared/FreeCallModal";
 import { Routes, Route } from "react-router-dom";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -33,10 +35,12 @@ const App = () => {
     <CurrencyProvider>
       <CursorProvider>
         <Cursor />
+        <FreeCallModal />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<About />} />
+          <Route path="/book-a-call" element={<BookCall />} />
           <Route path="/works" element={<Works />} />
           <Route path="/works/:slug" element={<CaseStudy />} />
           <Route path="/privacy" element={<Privacy />} />

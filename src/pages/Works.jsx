@@ -501,15 +501,13 @@ const Works = () => {
               <span>Take the 3-question diagnosis</span>
               <span className="text-base">↓</span>
             </Link>
-            <a
-              href="https://calendly.com/deezainaa/30min"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/book-a-call"
               className="inline-flex items-center gap-2.5 px-8 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white transition-colors duration-200 no-underline shadow-md"
             >
               <span>Book a discovery call</span>
               <RiArrowRightUpLine className="text-base" />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

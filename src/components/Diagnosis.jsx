@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { gsap } from "gsap";
+import { trackEvent } from "../utils/clarity";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useCurrency } from "../context/CurrencyContext";
 
@@ -172,6 +174,9 @@ const Diagnosis = ({ onApplyRecommendation }) => {
     setChoices(nextChoices);
     // Automatically advance to the next question or result
     setTimeout(() => {
+      if (step === 2) {
+        trackEvent("diagnosis_completed");
+      }
       setStep((s) => s + 1);
       setIsAdvancing(false);
     }, 180);
@@ -313,7 +318,10 @@ const Diagnosis = ({ onApplyRecommendation }) => {
                       {onApplyRecommendation ? (
                         <button
                           type="button"
-                          onClick={() => onApplyRecommendation(recommendation)}
+                          onClick={() => {
+                            trackEvent("diagnosis_applied_to_brief");
+                            onApplyRecommendation(recommendation);
+                          }}
                           className="inline-flex items-center justify-between gap-4 px-6 py-3.5 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white hover:text-ink transition-all duration-200 cursor-pointer shadow-sm focus-visible:ring-2 focus-visible:ring-signal-red focus-visible:outline-none"
                         >
                           <span>Apply this direction to brief</span>
@@ -334,15 +342,13 @@ const Diagnosis = ({ onApplyRecommendation }) => {
                       )}
 
                       {/* Book a Discovery Call Action */}
-                      <a
-                        href="https://calendly.com/deezainaa/30min"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <Link
+                        to="/book-a-call"
                         className="inline-flex items-center justify-between gap-3 px-6 py-3.5 bg-transparent border border-white/30 text-paper font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white hover:text-ink hover:border-white transition-all duration-200 no-underline cursor-pointer shadow-sm focus-visible:ring-2 focus-visible:ring-signal-red focus-visible:outline-none"
                       >
                         <span>Book a discovery call</span>
                         <span>↗</span>
-                      </a>
+                      </Link>
 
                       <button
                         type="button"

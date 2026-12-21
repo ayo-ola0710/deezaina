@@ -104,16 +104,14 @@ const CTA = () => {
           <span className="text-base">↓</span>
         </Link>
 
-        {/* Tertiary action: Discovery call on Calendly */}
-        <a
-          href="https://calendly.com/deezainaa/30min"
-          target="_blank"
-          rel="noopener noreferrer"
+        {/* Tertiary action: Book a call page */}
+        <Link
+          to="/book-a-call"
           className="inline-flex items-center gap-2.5 bg-transparent border border-ink text-ink px-6 md:px-8 py-4 text-xs md:text-sm font-bold tracking-[0.08em] no-underline uppercase font-body hover:bg-ink hover:text-white transition-all"
         >
           <span>Book a discovery call</span>
           <span className="text-base">↗</span>
-        </a>
+        </Link>
       </div>
 
       {/* ── ghost large type watermark ── */}

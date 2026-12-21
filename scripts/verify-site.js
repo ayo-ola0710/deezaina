@@ -51,6 +51,7 @@ const EXPECTED_ROUTES = [
   { path: "about/index.html", title: "About", url: "https://www.deezaina.pro/about" },
   { path: "works/index.html", title: "Selected Works", url: "https://www.deezaina.pro/works" },
   { path: "contact/index.html", title: "Start a Dialogue", url: "https://www.deezaina.pro/contact" },
+  { path: "book-a-call/index.html", title: "Book a Discovery or Clarity Call", url: "https://www.deezaina.pro/book-a-call" },
   { path: "privacy/index.html", title: "Privacy", url: "https://www.deezaina.pro/privacy" },
   { path: "terms/index.html", title: "Terms", url: "https://www.deezaina.pro/terms" },
   { path: "journal/index.html", title: "Journal", url: "https://www.deezaina.pro/journal" },

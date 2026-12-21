@@ -138,7 +138,7 @@ const Privacy = () => {
             <ul className="list-disc pl-5 space-y-2 text-slate mb-4">
               <li><strong className="text-ink">Strictly Essential Storage:</strong> We use lightweight browser local storage exclusively for essential user experience preferences—specifically maintaining your chosen currency switcher (₦ NGN / $ USD) and active form draft fields so your data is not lost on page reload.</li>
               <li><strong className="text-ink">Advertising &amp; Profiling Cookies:</strong> We do NOT employ third-party behavioral advertising cookies, remarketing pixels, or cross-site commercial trackers.</li>
-              <li><strong className="text-ink">Third-Party Links:</strong> When accessing external scheduling tools (such as Calendly) or external social links, those external providers operate under their independent privacy terms.</li>
+              <li><strong className="text-ink">Third-Party Links:</strong> When accessing external scheduling tools (such as Koalendar) or external social links, those external providers operate under their independent privacy terms.</li>
             </ul>
             <p className="text-slate">
               You can clear or disable browser cookies and local storage through your browser settings at any time without impacting your ability to browse portfolio case studies or read the studio journal.

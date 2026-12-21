@@ -108,7 +108,7 @@ const Terms = () => {
               05 / Links, Availability and Liability
             </h2>
             <p className="text-slate mb-4">
-              The website may link to third-party services (such as Calendly, Behance, or external reference resources) for convenience. We do not control those services or endorse every statement on them.
+              The website may link to third-party services (such as Koalendar, Behance, or external reference resources) for convenience. We do not control those services or endorse every statement on them.
             </p>
             <p className="text-slate mb-4">
               We may update, suspend, or remove site content without prior notice. To the extent permitted by law, the website is provided for general information without a promise that it will always be available, uninterrupted, or error-free.

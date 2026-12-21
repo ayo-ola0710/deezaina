@@ -86,6 +86,15 @@ const ROUTES = [
     },
   },
   {
+    url: "/book-a-call",
+    title: "Book a Discovery or Clarity Call · Deezaina Studios",
+    description:
+      "Schedule a free 30-minute discovery call or a 75-minute Brand Clarity Session with Deezaina Studios.",
+    canonical: "https://www.deezaina.pro/book-a-call",
+    ogImage: "https://www.deezaina.pro/back.jpeg",
+    ogType: "website",
+  },
+  {
     url: "/privacy",
     title: "Privacy Notice & Cookie Policy · Deezaina Studios",
     description:
@@ -404,9 +413,9 @@ async function prerender() {
       );
     }
 
-    // Replace <title>...</title> in template
+    // Replace <title>...</title> in template (handles multiline formatting)
     let pageHtml = template.replace(
-      /<title>.*?<\/title>/,
+      /<title>[\s\S]*?<\/title>/,
       metaTags.join("\n    ")
     );
 
