@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import Navbar from "../components/shared/Navbar";
 import Footer from "../components/shared/Footer";
@@ -9,6 +9,10 @@ import {
   RiCheckLine,
   RiArrowRightUpLine,
   RiSparklingLine,
+  RiCloseLine,
+  RiLockLine,
+  RiLoader4Line,
+  RiErrorWarningLine,
 } from "react-icons/ri";
 
 const FREE_CALL_POINTS = [
@@ -26,7 +30,6 @@ const PAID_CALL_POINTS = [
 ];
 
 const FREE_CALL_URL = "https://koalendar.com/e/free-30-minute-strategy-call";
-const CLARITY_CALL_URL = "https://koalendar.com/e/75-min-with-deezaina-studios";
 
 const BookCall = () => {
   const containerRef = useRef(null);
@@ -35,8 +38,79 @@ const BookCall = () => {
   const { currency, currencies, getPrice } = useCurrency();
   const activeCurrency = currencies.find((c) => c.code === currency) || currencies[0];
   const clarityPrice = getPrice("Brand Clarity Session");
+  const settlesInUsd = currency !== "NGN" && currency !== "USD";
 
   const [nigeriaTime, setNigeriaTime] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  const [paymentStatus, setPaymentStatus] = useState("idle"); // idle | verifying | paid | pending | cancelled | failed
+  const [paymentRef, setPaymentRef] = useState("");
+  const [verifiedBooking, setVerifiedBooking] = useState(null);
+  const [verifyError, setVerifyError] = useState("");
+
+  const verifyPaymentReference = useCallback(async (ref) => {
+    if (!ref) return;
+    setPaymentStatus("verifying");
+    setVerifyError("");
+    try {
+      const res = await fetch(
+        `/api/payments/verify?ref=${encodeURIComponent(ref)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        setPaymentStatus("failed");
+        setVerifyError(data?.error || "Could not verify payment reference.");
+        return;
+      }
+
+      if (data.paid && data.bookingUrl) {
+        setPaymentStatus("paid");
+        setVerifiedBooking(data);
+        trackEvent("clarity_payment_verified");
+      } else if (data.status === "Failed") {
+        setPaymentStatus("failed");
+        setVerifyError("This payment was not completed. Please try again.");
+      } else {
+        setPaymentStatus("pending");
+      }
+    } catch {
+      setPaymentStatus("pending");
+      setVerifyError("Network error while verifying payment. Please re-check.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+
+    const handleReturnParams = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      const params = new URLSearchParams(window.location.search);
+      const status = params.get("status");
+      const ref = params.get("ref") || "";
+
+      if (ref) setPaymentRef(ref);
+
+      if (status === "cancelled") {
+        setPaymentStatus("cancelled");
+      } else if (status === "success" && ref) {
+        await verifyPaymentReference(ref);
+      }
+    };
+
+    handleReturnParams();
+    return () => {
+      cancelled = true;
+    };
+  }, [verifyPaymentReference]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -78,6 +152,50 @@ const BookCall = () => {
 
     return () => ctx.revert();
   }, []);
+
+  const handleOpenCheckoutModal = () => {
+    trackEvent("clarity_session_selected");
+    setFormError("");
+    setIsModalOpen(true);
+  };
+
+  const handleCheckoutSubmit = async (e) => {
+    e.preventDefault();
+    setFormError("");
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName || !trimmedEmail) {
+      setFormError("Please enter your full name and email address.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/payments/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          currency,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data?.checkoutUrl) {
+        setFormError(data?.error || "Unable to start checkout. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      trackEvent("clarity_checkout_started");
+      window.location.href = data.checkoutUrl;
+    } catch {
+      setFormError("Network error while connecting to payment gateway.");
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -123,6 +241,107 @@ const BookCall = () => {
             75-minute strategic clarity session, pick the format that fits
             where your brand is right now.
           </p>
+
+          {paymentStatus !== "idle" && (
+            <div
+              className={`mt-8 border-2 p-6 md:p-8 ${
+                paymentStatus === "paid"
+                  ? "bg-ink text-paper border-ink"
+                  : paymentStatus === "failed" || paymentStatus === "cancelled"
+                    ? "bg-white text-ink border-deep-red"
+                    : "bg-white text-ink border-ink"
+              }`}
+            >
+              {paymentStatus === "verifying" && (
+                <div className="flex items-center gap-3">
+                  <RiLoader4Line className="w-5 h-5 text-signal-red animate-spin shrink-0" />
+                  <div>
+                    <p className="font-display font-bold uppercase text-sm m-0">
+                      Confirming your payment...
+                    </p>
+                    <p className="text-slate text-xs mt-1 m-0">
+                      Reference: {paymentRef}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {paymentStatus === "paid" && verifiedBooking?.bookingUrl && (
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div>
+                    <span className="label text-signal-red text-[11px] font-bold tracking-[0.14em]">
+                      PAYMENT VERIFIED · {verifiedBooking.reference}
+                    </span>
+                    <h2 className="font-display font-extrabold text-2xl md:text-3xl uppercase mt-2 mb-1">
+                      You&apos;re cleared to book your 75-Min Session.
+                    </h2>
+                    <p className="text-paper/75 text-sm m-0">
+                      Please use the same email ({verifiedBooking.customer?.email || "from checkout"}) when selecting your slot on the calendar.
+                    </p>
+                  </div>
+                  <a
+                    href={verifiedBooking.bookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-between gap-4 px-6 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white transition-all duration-200 no-underline shrink-0"
+                  >
+                    <span>Open 75-Min Calendar</span>
+                    <RiArrowRightUpLine className="w-4 h-4" />
+                  </a>
+                </div>
+              )}
+
+              {paymentStatus === "pending" && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <RiTimeLine className="w-5 h-5 text-signal-red shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-display font-bold uppercase text-sm m-0">
+                        Payment is still processing
+                      </p>
+                      <p className="text-slate text-xs mt-1 m-0">
+                        {verifyError ||
+                          `Reference ${paymentRef} hasn't settled yet. If you just paid, wait a few seconds and re-check.`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => verifyPaymentReference(paymentRef)}
+                    className="px-5 py-3 bg-ink text-paper font-display text-xs font-extrabold uppercase tracking-wider hover:bg-signal-red hover:text-ink transition-all duration-200 cursor-pointer shrink-0"
+                  >
+                    Re-check Status
+                  </button>
+                </div>
+              )}
+
+              {(paymentStatus === "cancelled" || paymentStatus === "failed") && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <RiErrorWarningLine className="w-5 h-5 text-deep-red shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-display font-bold uppercase text-sm m-0">
+                        {paymentStatus === "cancelled"
+                          ? "Checkout was cancelled"
+                          : "Payment not completed"}
+                      </p>
+                      <p className="text-slate text-xs mt-1 m-0">
+                        {verifyError ||
+                          "No charge was completed. You can restart checkout whenever you're ready."}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenCheckoutModal}
+                    className="px-5 py-3 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-ink hover:text-paper transition-all duration-200 cursor-pointer shrink-0"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ── Two Call Sections Grid ── */}
@@ -242,21 +461,134 @@ const BookCall = () => {
               </div>
 
               <div className="pt-6 border-t border-white/15">
-                <a
-                  href={CLARITY_CALL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackEvent("clarity_session_selected")}
-                  className="w-full inline-flex items-center justify-between gap-4 px-6 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white hover:text-ink transition-all duration-200 no-underline cursor-pointer"
-                >
-                  <span>Book 75-Min Full Call ({clarityPrice})</span>
-                  <RiArrowRightUpLine className="w-4 h-4" />
-                </a>
+                {paymentStatus === "paid" && verifiedBooking?.bookingUrl ? (
+                  <a
+                    href={verifiedBooking.bookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-between gap-4 px-6 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white hover:text-ink transition-all duration-200 no-underline cursor-pointer"
+                  >
+                    <span>Open 75-Min Calendar</span>
+                    <RiArrowRightUpLine className="w-4 h-4" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleOpenCheckoutModal}
+                    className="w-full inline-flex items-center justify-between gap-4 px-6 py-4 bg-signal-red text-ink font-display text-xs font-extrabold uppercase tracking-wider hover:bg-white hover:text-ink transition-all duration-200 cursor-pointer"
+                  >
+                    <span>Pay &amp; Book 75-Min Call ({clarityPrice})</span>
+                    <RiArrowRightUpLine className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
         </section>
       </main>
+
+      {/* ── Pre-Payment Details Modal ── */}
+      {isModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/75 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clarity-checkout-title"
+        >
+          <div className="bg-paper text-ink border-2 border-ink w-full max-w-lg p-6 md:p-8 shadow-2xl relative">
+            <button
+              type="button"
+              onClick={() => !isSubmitting && setIsModalOpen(false)}
+              aria-label="Close modal"
+              className="absolute top-5 right-5 text-ink hover:text-signal-red transition-colors cursor-pointer bg-transparent border-0 p-1"
+            >
+              <RiCloseLine className="w-6 h-6" />
+            </button>
+
+            <div className="flex items-center gap-2 label text-signal-red text-[11px] font-bold tracking-[0.14em] mb-2">
+              <RiLockLine className="w-3.5 h-3.5" />
+              <span>STEP 1 OF 2 · SECURE CHECKOUT</span>
+            </div>
+
+            <h2
+              id="clarity-checkout-title"
+              className="font-display font-extrabold text-2xl md:text-3xl uppercase tracking-tight m-0"
+            >
+              Brand Clarity Session
+            </h2>
+            <p className="text-slate text-sm mt-2 mb-6">
+              Enter your name and email to proceed to Tsara checkout ({clarityPrice}). Once payment succeeds, you&apos;ll unlock the 75-minute calendar.
+            </p>
+
+            {settlesInUsd && (
+              <p className="text-xs bg-white border border-line px-3 py-2 text-slate mb-5">
+                Note: Displayed in {currency} ({clarityPrice}). Checkout settles in USD ($50) via Tsara.
+              </p>
+            )}
+
+            <form onSubmit={handleCheckoutSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="clarity-name"
+                  className="block label text-[11px] font-bold uppercase tracking-wider text-ink mb-1.5"
+                >
+                  Full Name
+                </label>
+                <input
+                  id="clarity-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ada Lovelace"
+                  className="w-full bg-white border border-ink px-4 py-3 text-sm text-ink focus:outline-none focus:border-signal-red"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="clarity-email"
+                  className="block label text-[11px] font-bold uppercase tracking-wider text-ink mb-1.5"
+                >
+                  Email Address
+                </label>
+                <input
+                  id="clarity-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ada@company.com"
+                  className="w-full bg-white border border-ink px-4 py-3 text-sm text-ink focus:outline-none focus:border-signal-red"
+                />
+              </div>
+
+              {formError && (
+                <p className="text-deep-red text-xs font-semibold m-0">
+                  {formError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full inline-flex items-center justify-between gap-4 px-6 py-4 bg-ink text-paper font-display text-xs font-extrabold uppercase tracking-wider hover:bg-signal-red hover:text-ink transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+              >
+                <span>
+                  {isSubmitting
+                    ? "Redirecting to Tsara..."
+                    : `Continue to Payment (${settlesInUsd ? "$50" : clarityPrice})`}
+                </span>
+                {isSubmitting ? (
+                  <RiLoader4Line className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RiArrowRightUpLine className="w-4 h-4" />
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>
