@@ -8,7 +8,8 @@ import {
 
 const DEFAULT_TSARA_API_BASE = 'https://api.usetsara.com';
 
-// Authoritative server-side pricing for the 75-Min Brand Clarity Session.
+// Authoritative server-side pricing for the 75-Min Brand Clarity Session. 
+// Prices are suppose to come from the server-side. 
 const CLARITY_PRICES = {
   NGN: 75000,
   USD: 50,
@@ -54,6 +55,7 @@ export async function processCreateCheckout(rawPayload, env, origin) {
     };
   }
 
+  // Regex for email validation
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return {
       status: 400,
@@ -83,7 +85,7 @@ export async function processCreateCheckout(rawPayload, env, origin) {
       amount,
     });
 
-    const baseUrl = (origin || env?.SITE_URL || 'https://deezaina.com').replace(
+    const baseUrl = (origin || env?.SITE_URL || 'https://deezaina.vercel.app').replace(
       /\/+$/,
       ''
     );
